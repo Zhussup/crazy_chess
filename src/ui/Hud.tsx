@@ -66,7 +66,7 @@ export function SidePanel({ game }: { game: GameState }) {
     }
 
   return (
-    <aside className="sidebar">
+    <div className="side-panels">
       <section className="panel status-panel">
         <div className="panel-head">
           <h3>Статус</h3>
@@ -157,6 +157,6 @@ export function SidePanel({ game }: { game: GameState }) {
           <span>Esc отменяет выбор.</span>
         </div>
       </section>
-    </aside>
+    </div>
   )
 }

@@ -1,24 +1,42 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useGame, tripleDestinations, playerLabel } from './state/store'
 import { Board } from './ui/Board'
 import { Hand } from './ui/Hand'
 import { PlayerPlate, SidePanel } from './ui/Hud'
 import { BilliardModal } from './ui/BilliardModal'
 import { GraveyardPicker, GameOverBanner, PromotionPicker } from './ui/Modals'
+import { OnlinePanel, type NetInfo } from './ui/OnlinePanel'
+import { supportsWebGL } from './ui/webgl'
 import { CARD_DEFS } from './cards/registry'
 import { legalMovesFrom } from './engine/moves'
 import { createGame } from './engine/game'
-import type { Pos } from './engine/types'
+import { NetClient } from './net/online'
+import type { GameState, Pos } from './engine/types'
+
+const Board3D = React.lazy(() =>
+  import('./ui/Board3D').then((m) => ({ default: m.Board3D })),
+)
 
 const SAVE_KEY = 'crazy-chess-save-v1'
 
 export function App() {
   const { state, dispatch } = useGame()
   const { game } = state
-  const [view3d, setView3d] = useState(true)
+  const [view3d, setView3d] = useState<boolean>(() => supportsWebGL())
   const color = game.sides[game.turn]
   const orientation = game.sides.P1 === 'w' ? 'w' : 'b'
   const sel = state.selection
+
+  const netRef = useRef<NetClient | null>(null)
+  const lastReceivedRef = useRef<GameState | null>(null)
+  const [netInfo, setNetInfo] = useState<NetInfo>({ status: 'off' })
+  const initialRoom = useMemo(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('room')?.toUpperCase() ?? ''
+    } catch {
+      return ''
+    }
+  }, [])
 
   const selected: Pos | null =
     sel?.kind === 'board' ? sel.from : sel?.kind === 'triple' ? sel.current : null
@@ -99,6 +117,109 @@ export function App() {
     }
   }, [game])
 
+  const ensureNet = useCallback(async () => {
+    if (netRef.current?.isOpen()) return netRef.current
+    const client = new NetClient({
+      onRoom: (info, received, lastMove) => {
+        setNetInfo({
+          status: info.status,
+          code: info.code,
+          myPlayer: info.player,
+          players: info.players,
+        })
+        if (received) {
+          lastReceivedRef.current = received
+          dispatch({ type: 'SERVER_STATE', game: received, lastMove })
+        }
+        dispatch({
+          type: 'SET_TOAST',
+          message: `Комната ${info.code}. Ты — ${playerLabel(info.player)}.`,
+        })
+      },
+      onState: (received, lastMove) => {
+        lastReceivedRef.current = received
+        dispatch({ type: 'SERVER_STATE', game: received, lastMove })
+      },
+      onPresence: (players) =>
+        setNetInfo((prev) => (prev.status === 'off' ? prev : { ...prev, players })),
+      onError: (message) => {
+        setNetInfo((prev) => ({
+          ...prev,
+          error: message,
+          status: prev.status === 'connecting' ? 'off' : prev.status,
+        }))
+        dispatch({ type: 'SET_TOAST', message })
+      },
+      onClose: () => {
+        netRef.current = null
+        setNetInfo((prev) =>
+          prev.status === 'off'
+            ? prev
+            : { ...prev, status: 'off', error: 'Соединение потеряно' },
+        )
+      },
+    })
+    await client.connect()
+    netRef.current = client
+    return client
+  }, [dispatch])
+
+  const createRoom = useCallback(async () => {
+    setNetInfo({ status: 'connecting' })
+    try {
+      const net = await ensureNet()
+      const fresh = createGame()
+      dispatch({ type: 'NEW_GAME', game: fresh })
+      net.create(fresh)
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'Не удалось создать комнату'
+      setNetInfo({ status: 'off', error: message })
+      dispatch({ type: 'SET_TOAST', message })
+    }
+  }, [dispatch, ensureNet])
+
+  const joinRoom = useCallback(async (code: string) => {
+    setNetInfo({ status: 'connecting' })
+    try {
+      const net = await ensureNet()
+      net.join(code)
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'Не удалось подключиться'
+      setNetInfo({ status: 'off', error: message })
+      dispatch({ type: 'SET_TOAST', message })
+    }
+  }, [dispatch, ensureNet])
+
+  const leaveRoom = useCallback(() => {
+    netRef.current?.close()
+    netRef.current = null
+    setNetInfo({ status: 'off' })
+  }, [])
+
+  const copyLink = useCallback(() => {
+    if (!netInfo.code) return
+    const link = `${window.location.origin}${window.location.pathname}?room=${netInfo.code}`
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(link).then(
+        () => dispatch({ type: 'SET_TOAST', message: 'Ссылка скопирована' }),
+        () => dispatch({ type: 'SET_TOAST', message: link }),
+      )
+    } else {
+      dispatch({ type: 'SET_TOAST', message: link })
+    }
+  }, [netInfo.code, dispatch])
+
+  // Отправляем сопернику каждое новое локальное состояние партии
+  useEffect(() => {
+    if (netInfo.status !== 'host' && netInfo.status !== 'guest') return
+    if (game === lastReceivedRef.current) return
+    netRef.current?.pushState(game, state.lastMove)
+  }, [game, state.lastMove, netInfo.status])
+
+  const onSquare = useCallback(
+    (pos: Pos) => dispatch({ type: 'BOARD_CLICK', pos }),
+    [dispatch],
+  )
   const newGame = () => dispatch({ type: 'NEW_GAME', game: createGame() })
   const triple = sel?.kind === 'triple' ? sel : null
   const turnColor = game.sides[game.turn]
@@ -115,7 +236,7 @@ export function App() {
           <span className="brand-mark">♞</span>
           <div>
             <h1>Безумные шахматы</h1>
-            <p className="brand-sub">карточный шахматный хаос · hot-seat</p>
+            <p className="brand-sub">карточный шахматный хаос · онлайн и hot-seat</p>
           </div>
         </div>
 
@@ -125,6 +246,11 @@ export function App() {
             <span>Ход: {playerLabel(game.turn)}</span>
             <span className="ply">полуход {game.plyCount}</span>
           </div>
+          {netInfo.code && (
+            <div className={`room-pill ${netInfo.players?.P1 && netInfo.players?.P2 ? 'live' : ''}`}>
+              комната {netInfo.code}
+            </div>
+          )}
           {statusText && <div className="status-pill over">{statusText}</div>}
         </div>
 
@@ -147,8 +273,20 @@ export function App() {
         <section className="board-area">
           <PlayerPlate player="P2" game={game} active={game.turn === 'P2'} />
 
-          <div className={`board-frame ${view3d ? 'mode-3d' : 'mode-2d'}`}>
-            <div className="board-3d">
+          <div className="board-frame">
+            {view3d ? (
+              <Suspense fallback={<div className="board3d-loading">Собираем 3D-доску…</div>}>
+                <Board3D
+                  game={game}
+                  orientation={orientation}
+                  selected={selected}
+                  moveSquares={moves}
+                  targetSquares={targets}
+                  lastMove={state.lastMove}
+                  onSquare={onSquare}
+                />
+              </Suspense>
+            ) : (
               <Board
                 game={game}
                 orientation={orientation}
@@ -156,9 +294,9 @@ export function App() {
                 moveSquares={moves}
                 targetSquares={targets}
                 lastMove={state.lastMove}
-                onSquare={(pos) => dispatch({ type: 'BOARD_CLICK', pos })}
+                onSquare={onSquare}
               />
-            </div>
+            )}
           </div>
 
           <PlayerPlate player="P1" game={game} active={game.turn === 'P1'} />
@@ -181,7 +319,17 @@ export function App() {
           </div>
         </section>
 
-        <SidePanel game={game} />
+        <aside className="sidebar">
+          <OnlinePanel
+            info={netInfo}
+            initialCode={initialRoom}
+            onCreate={createRoom}
+            onJoin={joinRoom}
+            onLeave={leaveRoom}
+            onCopyLink={copyLink}
+          />
+          <SidePanel game={game} />
+        </aside>
       </main>
 
       <div className="hands-dock">

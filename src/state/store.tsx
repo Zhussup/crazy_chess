@@ -68,6 +68,8 @@ export type UiAction =
   | { type: 'PICK_DEAD'; pieceId: string }
   | { type: 'CANCEL' }
   | { type: 'CLEAR_TOAST' }
+  | { type: 'SET_TOAST'; message: string }
+  | { type: 'SERVER_STATE'; game: GameState; lastMove: { from: Pos; to: Pos } | null }
   | { type: 'NEW_GAME'; game: GameState }
 
 const samePos = (a: Pos, b: Pos) => a.r === b.r && a.c === b.c
@@ -127,6 +129,18 @@ export function uiReducer(state: UiState, action: UiAction): UiState {
       return initialUiState(action.game)
     case 'CLEAR_TOAST':
       return { ...state, toast: null }
+    case 'SET_TOAST':
+      return { ...state, toast: action.message }
+    case 'SERVER_STATE':
+      return {
+        ...state,
+        game: action.game,
+        selection: null,
+        blockUid: null,
+        modal: null,
+        toast: null,
+        lastMove: action.lastMove,
+      }
     case 'CANCEL':
       return { ...state, selection: null, blockUid: null, modal: null }
     case 'PROMOTE': {
