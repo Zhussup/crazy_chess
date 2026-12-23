@@ -10,6 +10,13 @@ export function heatLimit(state: GameState, color: Color): number {
   return heat ? 2 : 8
 }
 
+/** Id фигур, которые сейчас не могут ходить (Гаишник). */
+export function frozenIds(state: GameState): Set<string> {
+  const ids = new Set<string>()
+  for (const e of state.effects) if (e.kind === 'frozen') ids.add(e.pieceId)
+  return ids
+}
+
 /** Симуляция хода только на доске (для проверки шаха). */
 export function simulateMoveOnBoard(state: GameState, move: Move): Board {
   const b = cloneBoard(state.board)
@@ -68,11 +75,13 @@ export function pseudoMoves(state: GameState, color: Color): Move[] {
   const board = state.board
   const out: Move[] = []
   const maxRay = heatLimit(state, color)
+  const frozen = frozenIds(state)
 
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
       const piece = board[r][c]
       if (!piece || piece.color !== color) continue
+      if (frozen.has(piece.id)) continue
       const from = { r, c }
 
       if (piece.type === 'p') {
@@ -132,7 +141,7 @@ export function pseudoMoves(state: GameState, color: Color): Move[] {
           if (rights.k) {
             const rook = board[homeRow][7]
             if (
-              rook && rook.type === 'r' && rook.color === color &&
+              rook && rook.type === 'r' && rook.color === color && !frozen.has(rook.id) &&
               !board[homeRow][5] && !board[homeRow][6] &&
               !isSquareAttacked(board, { r: homeRow, c: 5 }, color === 'w' ? 'b' : 'w') &&
               !isSquareAttacked(board, { r: homeRow, c: 6 }, color === 'w' ? 'b' : 'w')
@@ -143,7 +152,7 @@ export function pseudoMoves(state: GameState, color: Color): Move[] {
           if (rights.q) {
             const rook = board[homeRow][0]
             if (
-              rook && rook.type === 'r' && rook.color === color &&
+              rook && rook.type === 'r' && rook.color === color && !frozen.has(rook.id) &&
               !board[homeRow][3] && !board[homeRow][2] && !board[homeRow][1] &&
               !isSquareAttacked(board, { r: homeRow, c: 3 }, color === 'w' ? 'b' : 'w') &&
               !isSquareAttacked(board, { r: homeRow, c: 2 }, color === 'w' ? 'b' : 'w')

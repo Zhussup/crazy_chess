@@ -5,7 +5,7 @@ export type PlayerId = 'P1' | 'P2'
 
 export type PieceType =
   | 'p' | 'n' | 'b' | 'r' | 'q' | 'k'
-  | 'archer' | 'creeper' | 'tower' | 'soldier' | 'cube'
+  | 'archer' | 'creeper' | 'tower' | 'soldier' | 'cube' | 'car'
 
 export interface Piece {
   id: string
@@ -28,6 +28,7 @@ export type CardId =
   | 'tower' | 'creeper' | 'soldier' | 'heat' | 'tornado' | 'portal'
   | 'tripleMove' | 'block' | 'reverse' | 'rewind' | 'resurrection'
   | 'villager' | 'cube' | 'minecraft'
+  | 'tictactoe' | 'hogRider' | 'tommy' | 'verstappen' | 'nfsCar' | 'gai'
 
 export interface CardInstance {
   uid: string
@@ -37,6 +38,18 @@ export interface CardInstance {
 export type Effect =
   | { kind: 'heat'; side: Color; turnsLeft: number }
   | { kind: 'block'; side: Color }
+  /** Гаишник: фигура не ходит, пока side не сделает turnsLeft ходов */
+  | { kind: 'frozen'; side: Color; pieceId: string; turnsLeft: number }
+
+export type TttMark = 'X' | 'O'
+
+/** Мини-игра «Крестики-нолики»: идёт поверх партии, ходы по очереди. */
+export interface Minigame {
+  kind: 'tictactoe'
+  cells: (TttMark | null)[]
+  /** Кто играет крестиками (тот, кто сыграл карту) */
+  xPlayer: PlayerId
+}
 
 export interface LogEntry {
   ply: number
@@ -68,6 +81,8 @@ export interface GameState {
   ownMoveCount: Record<PlayerId, number>
   reverseUsed: boolean
   minecraftHud: boolean
+  /** Активная мини-игра; пока она идёт, шахматные ходы и карты недоступны */
+  minigame?: Minigame | null
   status: GameStatus
   winner?: PlayerId
   /** Павшие фигуры по цвету */
@@ -80,7 +95,7 @@ export type Snapshot = Omit<GameState, 'history'>
 
 export const PIECE_VALUES: Record<PieceType, number> = {
   p: 1, n: 3, b: 3, r: 5, q: 9, k: 0,
-  archer: 3, creeper: 1, tower: 3, soldier: 1, cube: 1,
+  archer: 3, creeper: 1, tower: 3, soldier: 1, cube: 1, car: 3,
 }
 
 /** Ценности для обмена Жителем (ферзь не продаётся). */

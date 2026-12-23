@@ -61,7 +61,8 @@ describe('базовые шахматы', () => {
     s.turn = 'P1'
     const promo = legalMoves(s, 'w').find((m) => m.promo === 'q' && m.to.r === 0 && m.to.c === 0)
     expect(promo).toBeTruthy()
-    const s2 = applyAction(s, { type: 'move', move: promo! })
+    // rng 0.3 → исход «обычное превращение»
+    const s2 = applyAction(s, { type: 'move', move: promo! }, () => 0.3)
     expect(s2.board[0][0]?.type).toBe('q')
   })
 

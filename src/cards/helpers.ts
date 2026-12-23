@@ -110,6 +110,23 @@ export function ownHalfOf(state: GameState, color: Color, p: Pos): boolean {
   return king.pos.r >= 4 ? p.r >= 4 : p.r <= 3
 }
 
+/** Ряд «своего края» доски: определяется по положению своего короля (верно после Reverse). */
+export function ownEdgeRow(state: GameState, color: Color): number {
+  const king = allPieces(state.board).find(({ piece }) => piece.type === 'k' && piece.color === color)
+  if (!king) return color === 'w' ? 7 : 0
+  return king.pos.r >= 4 ? 7 : 0
+}
+
+/** Направление «вперёд» (к сопернику) по строкам: -1 или +1. */
+export function forwardDir(state: GameState, color: Color): number {
+  return ownEdgeRow(state, color) === 7 ? -1 : 1
+}
+
+/** Ряд превращения пешек цвета color (по правилам — фиксирован цветом). */
+export function promoRowOf(color: Color): number {
+  return color === 'w' ? 0 : 7
+}
+
 export function ownHalf(color: Color, p: Pos): boolean {
   return color === 'w' ? p.r >= 4 : p.r <= 3
 }

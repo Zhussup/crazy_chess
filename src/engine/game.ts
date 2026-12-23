@@ -9,12 +9,16 @@ import type {
 import { CARD_DEFS, anyPlayableCard, drawCard } from '../cards/registry'
 import { CardFizzle } from '../cards/types'
 import { DIRS8, chebyshev, isImmune } from '../cards/helpers'
+import { tttResult } from '../cards/tictactoe'
+import { resolvePromotion } from './promotion'
 
 export class GameError extends Error {}
 
 export type Action =
   | { type: 'move'; move: Move; blockUid?: string }
   | { type: 'card'; uid: string; picks: any[] }
+  /** Ход в мини-игре «Крестики-нолики»: клетка 0..8 */
+  | { type: 'ttt'; cell: number }
 
 const HOME_BACK: PieceType[] = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r']
 
@@ -32,10 +36,6 @@ function initialBoard(): Board {
 export function snapshot(state: GameState): Snapshot {
   const { history: _h, ...rest } = state
   return structuredClone(rest)
-}
-
-function withHistory(state: GameState, history: Snapshot[]): GameState {
-  return { ...structuredClone(state), history }
 }
 
 export function cloneGame(state: GameState): GameState {
@@ -56,6 +56,7 @@ export function createGame(): GameState {
     ownMoveCount: { P1: 0, P2: 0 },
     reverseUsed: false,
     minecraftHud: false,
+    minigame: null,
     status: 'playing',
     graveyard: { w: [], b: [] },
     history: [],
@@ -80,6 +81,7 @@ function pieceName(t: PieceType): string {
   const names: Record<string, string> = {
     p: 'пешка', n: 'конь', b: 'слон', r: 'ладья', q: 'ферзь', k: 'король',
     archer: 'лучница', creeper: 'крипер', tower: 'башня', soldier: 'солдатик', cube: 'куб',
+    car: 'машина',
   }
   return names[t] ?? t
 }
@@ -108,9 +110,10 @@ function tickTowers(state: GameState, color: 'w' | 'b'): void {
     }
 }
 
-function tickHeat(state: GameState, color: 'w' | 'b'): void {
+/** Эффекты с таймером (Жара, Гаишник) тикают в конце хода своей стороны. */
+function tickTimedEffects(state: GameState, color: 'w' | 'b'): void {
   state.effects = state.effects.filter((e) => {
-    if (e.kind !== 'heat' || e.side !== color) return true
+    if ((e.kind !== 'heat' && e.kind !== 'frozen') || e.side !== color) return true
     e.turnsLeft -= 1
     return e.turnsLeft > 0
   })
@@ -169,8 +172,7 @@ function beginTurn(state: GameState, rng: () => number): void {
 }
 
 function finalize(state: GameState): GameState {
-  const playable = anyPlayableCard(state, state.turn)
-  const status = computeStatus(state, playable)
+  const status = computeStatus(state, () => anyPlayableCard(state, state.turn))
   state.status = status
   if (status === 'checkmate') {
     state.winner = otherPlayer(state.turn)
@@ -195,7 +197,48 @@ export function applyAction(prev: GameState, action: Action, rng: () => number =
   const enemyP = otherPlayer(me)
   const enemyC = otherColor(myColor)
   let toggleTurn = true
-  let rewindHappened = false
+  let skipTurnBookkeeping = false
+
+  if (state.minigame && action.type !== 'ttt') {
+    throw new GameError('Сначала доиграйте крестики-нолики')
+  }
+
+  if (action.type === 'ttt') {
+    const mg = state.minigame
+    if (!mg) throw new GameError('Крестики-нолики сейчас не идут')
+    const cell = action.cell
+    if (!Number.isInteger(cell) || cell < 0 || cell > 8) throw new GameError('Нет такой клетки')
+    if (mg.cells[cell]) throw new GameError('Клетка уже занята')
+    const mark = me === mg.xPlayer ? 'X' : 'O'
+    mg.cells[cell] = mark
+    // Шахматные таймеры на мини-игру не тикают: ход просто переходит
+    state.turn = enemyP
+    const result = tttResult(mg.cells)
+    if (result) {
+      state.minigame = null
+      if (result === 'draw') {
+        state.log.push({ ply: state.plyCount, text: 'Крестики-нолики: ничья' })
+      } else {
+        const winner: PlayerId = result === 'X' ? mg.xPlayer : otherPlayer(mg.xPlayer)
+        const loser = otherPlayer(winner)
+        let drawn = 0
+        for (let i = 0; i < 2; i++) if (drawCard(state, winner, rng, HAND_LIMIT)) drawn++
+        let discarded = ''
+        const loserHand = state.hands[loser]
+        if (loserHand.length) {
+          const idx = Math.floor(rng() * loserHand.length)
+          discarded = CARD_DEFS[loserHand[idx].cardId].name
+          state.hands[loser] = loserHand.filter((_, i) => i !== idx)
+        }
+        state.log.push({
+          ply: state.plyCount,
+          text: `Крестики-нолики: победил игрок ${winner} (+${drawn} карт)` +
+            (discarded ? `, игрок ${loser} сбросил «${discarded}»` : ''),
+        })
+      }
+    }
+    return finalize(state)
+  }
 
   if (action.type === 'move') {
     const legal = legalMoves(state, myColor)
@@ -215,6 +258,10 @@ export function applyAction(prev: GameState, action: Action, rng: () => number =
 
     applyMoveInPlace(state, found)
     state.log.push({ ply: state.plyCount + 1, text: `Ход: ${describeMove(found)}` })
+    if (found.promo) {
+      const promo = resolvePromotion(state, found, rng)
+      state.log.push({ ply: state.plyCount + 1, text: promo.text })
+    }
     if (blockCard) {
       state.hands[me] = state.hands[me].filter((c) => c.uid !== blockCard!.uid)
       state.effects.push({ kind: 'block', side: enemyC })
@@ -244,13 +291,14 @@ export function applyAction(prev: GameState, action: Action, rng: () => number =
         throw new GameError('Карта оставляет твоего короля под шахом')
       }
     }
-    if (inst.cardId === 'rewind') {
-      rewindHappened = true
+    // Откат и запуск мини-игры не тратят ход в обычном смысле
+    if (inst.cardId === 'rewind' || inst.cardId === 'tictactoe') {
+      skipTurnBookkeeping = true
       toggleTurn = false
     }
   }
 
-  if (rewindHappened) {
+  if (skipTurnBookkeeping) {
     return finalize(state)
   }
 
@@ -270,7 +318,7 @@ export function applyAction(prev: GameState, action: Action, rng: () => number =
 
   // Конец хода: таймеры
   tickTowers(state, myColor)
-  tickHeat(state, myColor)
+  tickTimedEffects(state, myColor)
 
   if (toggleTurn) {
     state.turn = enemyP

@@ -28,14 +28,20 @@ export function insufficientMaterial(state: GameState): boolean {
 }
 
 /**
- * Статус позиции. playableCards — есть ли у игрока на ходу хотя бы одна
- * играбельная карта (иначе позиция без ходов считается матом/патом).
+ * Статус позиции. playableCards — может ли игрок на ходу сыграть хоть одну карту
+ * так, чтобы его король остался в безопасности (иначе позиция без ходов — мат/пат).
+ * Можно передать функцию: она вызывается только когда шахматных ходов нет.
  */
-export function computeStatus(state: GameState, playableCards: boolean): GameStatus {
+export function computeStatus(
+  state: GameState,
+  playableCards: boolean | (() => boolean),
+): GameStatus {
+  if (state.minigame) return 'playing'
   if (insufficientMaterial(state)) return 'draw'
   const color = state.sides[state.turn]
   if (hasAnyLegalMove(state, color)) return 'playing'
-  if (playableCards) return 'playing'
+  const playable = typeof playableCards === 'function' ? playableCards() : playableCards
+  if (playable) return 'playing'
   if (isKingInCheck(state.board, color)) return 'checkmate'
   return 'stalemate'
 }

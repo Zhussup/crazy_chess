@@ -14,6 +14,10 @@ export type TargetKind =
   | 'deadPiece'
   | 'billiard'
   | 'triple'
+  | 'enemyPiece'
+  | 'enemyBuilding'
+  | 'forwardCell'
+  | 'sideEntry'
 
 export type CardTiming = 'insteadOfMove' | 'withMove'
 
