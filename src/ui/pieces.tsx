@@ -1,120 +1,125 @@
 import React from 'react'
+import { defaultPieces } from 'react-chessboard'
 import type { PieceRenderObject } from 'react-chessboard'
+import type { Piece, PieceType } from '../engine/types'
+import type { Theme } from './theme'
 
-interface Palette {
+type Render = PieceRenderObject[string]
+
+interface Ink {
   fill: string
   stroke: string
 }
 
-const W: Palette = { fill: '#f4efe2', stroke: '#26221c' }
-const B: Palette = { fill: '#1d1f26', stroke: '#d9d3c6' }
-
-function Svg({
-  children, fill, stroke, style,
-}: {
-  children: React.ReactNode
-  fill: string
-  stroke: string
-  style?: React.CSSProperties
-}) {
+function Svg({ ink, children, style }: { ink: Ink; children: React.ReactNode; style?: React.CSSProperties }) {
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 45 45"
-      width="100%"
-      height="100%"
-      style={style}
-    >
-      <g
-        fill={fill}
-        stroke={stroke}
-        strokeWidth={1.4}
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      >
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45" width="100%" height="100%" style={style}>
+      <g fill={ink.fill} stroke={ink.stroke} strokeWidth={1.5} strokeLinejoin="miter" strokeLinecap="square">
         {children}
       </g>
     </svg>
   )
 }
 
-function Archer({ c, style }: { c: Palette; style?: React.CSSProperties }) {
-  return (
-    <Svg {...c} style={style}>
-      <circle cx="22.5" cy="11.5" r="4.6" />
-      <path d="M14 19.5 Q22.5 15 31 19.5 L32.5 34 Q22.5 39 12.5 34 Z" />
-      <path d="M33 13 Q39.5 22 33 31" fill="none" strokeWidth={2.2} />
-      <line x1="33" y1="13" x2="33" y2="31" strokeWidth={1} />
-      <path d="M19 22 L36 22" strokeWidth={1.4} fill="none" />
-      <path d="M36 22 l-4 -2.4 M36 22 l-4 2.4" fill="none" strokeWidth={1.4} />
-      <path d="M14 34 h9 v4 h-9 z" opacity={0.35} stroke="none" />
-    </Svg>
-  )
-}
-
-function Creeper({ c, style }: { c: Palette; style?: React.CSSProperties }) {
-  return (
-    <svg viewBox="0 0 45 45" width="100%" height="100%" style={style}>
-      <g stroke={c.stroke} strokeWidth={1.4}>
-        <rect x="9" y="9" width="27" height="27" rx="2.5" fill="#5cb544" />
-        <rect x="14" y="15" width="6.5" height="6.5" fill={c.stroke} stroke="none" />
-        <rect x="24.5" y="15" width="6.5" height="6.5" fill={c.stroke} stroke="none" />
-        <path
-          d="M17.5 24.5 h10 v3.5 h-3.5 v4 h-3 v-4 h-3.5 z"
-          fill={c.stroke}
-          stroke="none"
-        />
-      </g>
-    </svg>
-  )
-}
-
-function Tower({ c, style }: { c: Palette; style?: React.CSSProperties }) {
-  return (
-    <Svg {...c} style={style}>
-      <path d="M13 36 V18 h3.5 v-5 h4 v5 h3 v-5 h4 v5 h3 v-5 h4 v5 h3 v-5 h4 v5 H32 v18 Z" />
-      <path d="M19.5 36 v-6.5 a3 3 0 0 1 6 0 V36" fill={c.stroke} stroke="none" opacity={0.85} />
-      <path d="M22.5 21.5 l4 1.4 v3.6 c0 2.4-1.8 3.8-4 4.8 -2.2-1-4-2.4-4-4.8 v-3.6 z" fill="none" strokeWidth={1.2} />
-    </Svg>
-  )
-}
-
-function Soldier({ c, style }: { c: Palette; style?: React.CSSProperties }) {
-  return (
-    <Svg {...c} style={style}>
-      <path d="M22.5 6.5 c-5.5 0-8.5 3.2-8.5 7.2 v7.3 c0 7 3.8 12 8.5 15.5 4.7-3.5 8.5-8.5 8.5-15.5 v-7.3 c0-4-3-7.2-8.5-7.2z" />
-      <path d="M22.5 13 v14 M16 19.5 h13" strokeWidth={2.2} fill="none" />
-      <circle cx="22.5" cy="20" r="2.4" fill={c.stroke} stroke="none" />
-    </Svg>
-  )
-}
-
-function Cube({ c, style }: { c: Palette; style?: React.CSSProperties }) {
-  return (
-    <Svg {...c} style={style}>
-      <path d="M22.5 7 L36 15 V31 L22.5 39 L9 31 V15 Z" />
-      <path d="M9 15 L22.5 23 L36 15 M22.5 23 V39" fill="none" strokeWidth={1.3} />
-      <rect x="16.5" y="24.5" width="4" height="4" fill={c.stroke} stroke="none" />
-      <rect x="24.5" y="24.5" width="4" height="4" fill={c.stroke} stroke="none" />
-    </Svg>
-  )
-}
-
-type Render = (props?: { fill?: string; square?: string; svgStyle?: React.CSSProperties }) => React.JSX.Element
-
-const wrap = (F: typeof Archer, c: Palette): Render => (props) => (
-  <F c={c} style={props?.svgStyle} />
+const Archer = ({ ink, style }: { ink: Ink; style?: React.CSSProperties }) => (
+  <Svg ink={ink} style={style}>
+    <circle cx="20" cy="11" r="4.5" />
+    <path d="M12 38 L14 18 H26 L28 38 Z" />
+    <path d="M32 10 Q40 22 32 34" fill="none" />
+    <path d="M32 10 V34" fill="none" strokeWidth={0.8} />
+    <path d="M18 22 H38 M38 22 l-4 -3 M38 22 l-4 3" fill="none" />
+  </Svg>
 )
 
-export const extraPieces: PieceRenderObject = {
-  wAR: wrap(Archer, W),
-  bAR: wrap(Archer, B),
-  wCR: wrap(Creeper, W),
-  bCR: wrap(Creeper, B),
-  wTW: wrap(Tower, W),
-  bTW: wrap(Tower, B),
-  wSO: wrap(Soldier, W),
-  bSO: wrap(Soldier, B),
-  wCU: wrap(Cube, W),
-  bCU: wrap(Cube, B),
+const Creeper = ({ ink, style }: { ink: Ink; style?: React.CSSProperties }) => (
+  <Svg ink={ink} style={style}>
+    <rect x="9" y="9" width="27" height="27" />
+    <g fill={ink.stroke} stroke="none">
+      <rect x="14" y="15" width="6" height="6" />
+      <rect x="25" y="15" width="6" height="6" />
+      <path d="M18 24 h9 v9 h-3 v-3 h-3 v3 h-3 z" />
+    </g>
+  </Svg>
+)
+
+const Tower = ({ ink, style }: { ink: Ink; style?: React.CSSProperties }) => (
+  <Svg ink={ink} style={style}>
+    <path d="M12 38 V16 h4 v-5 h4 v5 h5 v-5 h4 v5 h4 V38 Z" />
+    <path d="M19 38 v-8 h7 v8" fill={ink.stroke} stroke="none" />
+    <path d="M15 22 H30" fill="none" />
+  </Svg>
+)
+
+const Soldier = ({ ink, style }: { ink: Ink; style?: React.CSSProperties }) => (
+  <Svg ink={ink} style={style}>
+    <path d="M22.5 7 L34 11 V21 C34 29 29 34 22.5 38 C16 34 11 29 11 21 V11 Z" />
+    <path d="M22.5 13 V31 M15 20 H30" fill="none" strokeWidth={2.4} />
+  </Svg>
+)
+
+const Cube = ({ ink, style }: { ink: Ink; style?: React.CSSProperties }) => (
+  <Svg ink={ink} style={style}>
+    <rect x="10" y="10" width="25" height="25" />
+    <rect x="15" y="15" width="15" height="15" fill="none" />
+    <g fill={ink.stroke} stroke="none">
+      <rect x="17" y="18" width="4" height="4" />
+      <rect x="24" y="18" width="4" height="4" />
+      <rect x="17" y="25" width="11" height="2.5" />
+    </g>
+  </Svg>
+)
+
+const Car = ({ ink, style }: { ink: Ink; style?: React.CSSProperties }) => (
+  <Svg ink={ink} style={style}>
+    <path d="M5 29 V24 L12 22 L17 15 H30 L35 22 L40 23 V29 Z" />
+    <path d="M19 17 H28 L32 22 H15 Z" fill={ink.stroke} stroke="none" />
+    <circle cx="13" cy="30" r="4" />
+    <circle cx="32" cy="30" r="4" />
+    <path d="M23 22 V29" fill="none" strokeWidth={0.8} />
+  </Svg>
+)
+
+const EXTRA: Record<string, typeof Archer> = {
+  AR: Archer, CR: Creeper, TW: Tower, SO: Soldier, CU: Cube, CA: Car,
+}
+
+export const PIECE_CODE: Record<PieceType, string> = {
+  p: 'P', n: 'N', b: 'B', r: 'R', q: 'Q', k: 'K',
+  archer: 'AR', creeper: 'CR', tower: 'TW', soldier: 'SO', cube: 'CU', car: 'CA',
+}
+
+export function pieceKey(piece: Pick<Piece, 'color' | 'type'>): string {
+  return `${piece.color}${PIECE_CODE[piece.type]}`
+}
+
+/** Набор фигур для react-chessboard под текущую тему. */
+export function makePieceSet(theme: Theme): PieceRenderObject {
+  const set: PieceRenderObject = {}
+  for (const [key, render] of Object.entries(defaultPieces)) {
+    const fill = key.startsWith('w') ? theme.pieceLight : theme.pieceDark
+    set[key] = ((props) => render({ ...props, fill })) as Render
+  }
+  const inkW: Ink = { fill: theme.pieceLight, stroke: theme.pieceDark }
+  const inkB: Ink = { fill: theme.pieceDark, stroke: theme.pieceLight }
+  for (const [code, Comp] of Object.entries(EXTRA)) {
+    set[`w${code}`] = ((props) => <Comp ink={inkW} style={props?.svgStyle} />) as Render
+    set[`b${code}`] = ((props) => <Comp ink={inkB} style={props?.svgStyle} />) as Render
+  }
+  return set
+}
+
+/** Маленькая фигура для списков (потери, модалки). */
+export function PieceIcon({
+  piece, set, size = 22,
+}: {
+  piece: Pick<Piece, 'color' | 'type'>
+  set: PieceRenderObject
+  size?: number
+}) {
+  const render = set[pieceKey(piece)]
+  return (
+    <span className="piece-icon" style={{ width: size, height: size }}>
+      {render ? render() : null}
+    </span>
+  )
 }

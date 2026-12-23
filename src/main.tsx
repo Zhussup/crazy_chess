@@ -28,20 +28,24 @@ function demoGame(): GameState {
     { uid: 'd1', cardId: 'bomb' },
     { uid: 'd2', cardId: 'portal' },
     { uid: 'd3', cardId: 'creeper' },
-    { uid: 'd4', cardId: 'tower' },
+    { uid: 'd4', cardId: 'tictactoe' },
     { uid: 'd5', cardId: 'tripleMove' },
     { uid: 'd6', cardId: 'billiard' },
   )
   g.hands.P2.push(
-    { uid: 'd7', cardId: 'reverse' },
-    { uid: 'd8', cardId: 'dinosaur' },
-    { uid: 'd9', cardId: 'cube' },
-    { uid: 'd10', cardId: 'minecraft' },
+    { uid: 'd7', cardId: 'tictactoe' },
+    { uid: 'd8', cardId: 'hogRider' },
+    { uid: 'd9', cardId: 'tommy' },
+    { uid: 'd10', cardId: 'verstappen' },
+    { uid: 'd11', cardId: 'nfsCar' },
+    { uid: 'd12', cardId: 'gai' },
   )
   g.board[4][3] = { id: 'demo_creeper', color: 'b', type: 'creeper', fuse: 2, moved: true }
   g.board[5][5] = { id: 'demo_tower', color: 'w', type: 'tower', towerTurns: 3, moved: true }
   g.board[5][1] = { id: 'demo_archer', color: 'w', type: 'archer', moved: true }
   g.board[4][6] = { id: 'demo_cube', color: 'b', type: 'cube', moved: true }
+  g.board[3][1] = { id: 'demo_car', color: 'b', type: 'car', moved: true }
+  g.effects.push({ kind: 'frozen', side: 'b', pieceId: 'b_n1', turnsLeft: 2 })
   g.plyCount = 12
   return g
 }

@@ -40,7 +40,7 @@ export function OnlinePanel({ info, initialCode, onCreate, onJoin, onLeave, onCo
           <div className="room-row">
             <span className="room-label">Комната</span>
             <span className="room-code">{info.code}</span>
-            <button type="button" className="btn-ghost btn-small" onClick={onCopyLink}>
+            <button type="button" className="btn" onClick={onCopyLink}>
               Ссылка
             </button>
           </div>
@@ -48,7 +48,7 @@ export function OnlinePanel({ info, initialCode, onCreate, onJoin, onLeave, onCo
             Ты — {info.myPlayer ? playerLabel(info.myPlayer) : ''}. Передай другу код или ссылку —
             он откроет игру и введёт код.
           </div>
-          <button type="button" className="btn-ghost btn-small leave" onClick={onLeave}>
+          <button type="button" className="btn leave" onClick={onLeave}>
             Выйти из комнаты
           </button>
         </div>
@@ -63,7 +63,7 @@ export function OnlinePanel({ info, initialCode, onCreate, onJoin, onLeave, onCo
         {info.status === 'connecting' && <span className="online-badge">подключение…</span>}
       </div>
       <div className="panel-body online-body">
-        <button type="button" className="btn-primary btn-small" onClick={onCreate}>
+        <button type="button" className="btn btn-primary" onClick={onCreate}>
           Создать комнату
         </button>
         <div className="join-row">
@@ -75,7 +75,7 @@ export function OnlinePanel({ info, initialCode, onCreate, onJoin, onLeave, onCo
           />
           <button
             type="button"
-            className="btn-ghost btn-small"
+            className="btn"
             disabled={code.trim().length < 4}
             onClick={() => onJoin(code.trim())}
           >

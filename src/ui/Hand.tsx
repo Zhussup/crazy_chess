@@ -1,10 +1,13 @@
 import React from 'react'
-import { CARD_DEFS } from '../cards/registry'
+import { CARD_DEFS, CARD_LIST } from '../cards/registry'
 import type { CardInstance, GameState, PlayerId } from '../engine/types'
 import { playerLabel } from '../state/store'
-import { CARD_PALETTE, CardArt } from './cardArt'
+import { CardArt } from './cardArt'
+
+const CARD_NUMBER = new Map(CARD_LIST.map((d, i) => [d.id, String(i + 1).padStart(2, '0')]))
 
 export function cardEnabled(game: GameState, inst: CardInstance): boolean {
+  if (game.minigame) return false
   const def = CARD_DEFS[inst.cardId]
   if (def.timing === 'withMove') return true
   if (def.steps.length === 1 && def.steps[0] === 'none') {
@@ -19,70 +22,56 @@ interface HandProps {
   player: PlayerId
   game: GameState
   active: boolean
+  /** Скрыть лицо карт (карты соперника в онлайне) */
+  hidden?: boolean
+  label?: string
   blockUid: string | null
   activeCardUid: string | null
   onSelect: (uid: string) => void
 }
 
-export function Hand({ player, game, active, blockUid, activeCardUid, onSelect }: HandProps) {
+export function Hand({
+  player, game, active, hidden = false, label, blockUid, activeCardUid, onSelect,
+}: HandProps) {
   const hand = game.hands[player]
-  const color = game.sides[player]
   return (
-    <div className={`hand-shelf ${active ? 'active' : ''}`}>
-      <div className="shelf-head">
-        <span className={`side-dot ${color}`} />
-        <span className="shelf-title">
-          {playerLabel(player)}
-          <span className="shelf-sub">{color === 'w' ? 'белые' : 'чёрные'}{active ? ' · ходит' : ''}</span>
-        </span>
-        <span className="shelf-count">{hand.length}/6</span>
-      </div>
+    <section className={`hand ${active ? 'is-active' : ''}`} aria-label={`Карты: ${playerLabel(player)}`}>
+      <header className="hand-head">
+        <span className="hand-title">{label ?? playerLabel(player)}</span>
+        <span className="hand-count">{hand.length}/6</span>
+      </header>
       <div className="cards-row">
-        {hand.length === 0 && <div className="empty-hand">Карт пока нет — они начнут выпадать с третьего хода</div>}
+        {hand.length === 0 && <div className="empty-hand">Карт нет. Они выпадают с третьего хода, раз в два хода.</div>}
         {hand.map((inst) => {
+          if (hidden) {
+            return <div key={inst.uid} className="card card-back" aria-label="Карта соперника" />
+          }
           const def = CARD_DEFS[inst.cardId]
-          const palette = CARD_PALETTE[inst.cardId]
           const enabled = active && cardEnabled(game, inst)
           const armed = blockUid === inst.uid
           const chosen = activeCardUid === inst.uid
-          const stateClass = !active ? 'inactive' : enabled ? '' : 'disabled'
           return (
             <button
               key={inst.uid}
               type="button"
               className={[
-                'game-card',
-                stateClass,
-                armed ? 'armed' : '',
-                chosen ? 'chosen' : '',
-                active ? 'in-hand' : '',
+                'card',
+                !active ? 'is-idle' : enabled ? '' : 'is-disabled',
+                armed || chosen ? 'is-selected' : '',
               ].join(' ')}
-              style={{
-                '--cf': palette.from,
-                '--ct': palette.to,
-                '--accent': palette.accent,
-              } as React.CSSProperties}
               onClick={() => enabled && onSelect(inst.uid)}
               title={def.text}
             >
-              <span className="card-3d">
-                <span className="card-art">
-                  <CardArt cardId={inst.cardId} />
-                </span>
-                <span className="card-sigil">{def.icon}</span>
-                <span className="card-body">
-                  <span className="card-title">{def.name}</span>
-                  <span className="card-kind">
-                    {def.timing === 'withMove' ? '+ ход' : def.steps.length > 1 ? 'выбор цели' : 'действие'}
-                  </span>
-                </span>
-                <span className="card-shine" />
-                {armed && <span className="card-badge">готово</span>}
+              <span className="card-top">
+                <span className="card-no">{CARD_NUMBER.get(def.id)}</span>
+                <span className="card-tag">{def.timing === 'withMove' ? '+ход' : armed ? 'готово' : ''}</span>
               </span>
+              <span className="card-art"><CardArt cardId={def.id} /></span>
+              <span className="card-name">{def.name}</span>
             </button>
           )
         })}
       </div>
-    </div>
+    </section>
   )
 }

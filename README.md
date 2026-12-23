@@ -1,6 +1,6 @@
 # Crazy Chess
 
-Chess with 20 random cards: bombs, creepers, portals, dinosaurs and assorted chaos. Play hot-seat on one screen or online with a room code.
+Chess with 26 random cards: bombs, creepers, portals, dinosaurs, a Hog Rider, Tommy Vercetti, Max Verstappen, a BMW from Need for Speed, a traffic cop, a game of tic-tac-toe and assorted chaos. Pawn promotion is a dice roll. Play hot-seat on one screen or online with a room code.
 
 <table>
   <tr>
@@ -31,7 +31,7 @@ npm run dev:all              # Vite :5173 + WebSocket :8787
 # Production: build and serve everything from one server
 npm start                    # http://localhost:8787
 
-npm test                     # 37 unit/UI tests
+npm test                     # 61 unit/UI tests
 ```
 
 Demo hand with every card type: `http://localhost:5173/?demo=1` (dev only).
@@ -48,6 +48,25 @@ Demo hand with every card type: `http://localhost:5173/?demo=1` (dev only).
 - Only the player whose turn it is can act: the UI blocks out-of-turn actions and the server rejects them, resending the current state. The model is simple — the acting client computes the state, the server stores and relays it. Fine for testing with friends; no accounts or anti-cheat.
 - Use different devices or browsers for the two players: the player id lives in that browser's localStorage.
 
+## What's new in the deck
+
+| Card | What it does |
+|---|---|
+| Tic-tac-toe | Starts a tic-tac-toe minigame on top of the board. Winner draws 2 cards, loser discards one. Chess is paused meanwhile. |
+| Hog Rider | Jumps up to 5 ranks from your edge, over everything, and smashes an enemy "building": a rook or a Tower. |
+| Tommy Vercetti | Buys out an enemy pawn, knight or bishop — it switches to your side. |
+| Max Verstappen | Overtake: one of your pieces flies forward along its file, through everything, to any empty square. |
+| BMW M3 GTR | Drives across a rank from the edge, hits up to 2 light enemy pieces and parks as an obstacle. |
+| Traffic cop | Stops an enemy piece for 2 turns and tows every car off the board. |
+
+**Random promotion.** A pawn reaching the last rank rolls one of four outcomes: thrown back to its starting rank, a normal promotion, a swarm of five pawns around it, or it becomes a billiard ball and takes a random shot.
+
+Full rules: [RULES.md](RULES.md) (Russian).
+
+## Look and feel
+
+Flat, minimal, black and white: no rounded corners, no shadows, no gradients. Every color is a CSS variable — open **Colors** in the top bar to pick the White or Black preset or set your own background, text, lines, board squares, pieces and highlight color. The choice is saved in the browser and applies to the 2D board, the 3D scene, cards and the billiards preview.
+
 ## Controls
 
 - Click your piece to see legal moves, click a square to move.
@@ -58,6 +77,7 @@ Demo hand with every card type: `http://localhost:5173/?demo=1` (dev only).
 - "Resurrection": pick a fallen piece in the modal, then a square on your half.
 - Esc cancels the current selection.
 - "2D/3D" switches between the react-chessboard board and the Three.js scene (orbit camera: drag to rotate, scroll to zoom).
+- Online, you see the board from your own side, and your opponent's cards face down.
 
 ## Project layout
 
@@ -65,10 +85,10 @@ Demo hand with every card type: `http://localhost:5173/?demo=1` (dev only).
 src/engine/   pure chess engine (moves, check/mate, snapshots, turn pipeline)
 src/cards/    card registry: one file per card + helpers and billiards simulation
 src/state/    UI reducer (target selection, modals, toasts, server state)
-src/ui/       2D board, 3D board, hands, HUD, online panel, modals
+src/ui/       2D board, 3D board, hands, HUD, online panel, theme, tic-tac-toe, modals
 src/net/      WebSocket room client
 server/       Node server: rooms + serves the built frontend (port 8787)
-scripts/      Playwright checks: 3D clicks and online with two browsers
+scripts/      Playwright checks and screenshots: 3D, clicks, online with two browsers
 tests/        Vitest: engine, cards, UI (jsdom + Testing Library)
 RULES.md      full rules and rulings (Russian)
 ```
@@ -78,10 +98,10 @@ A new card is one file in `src/cards/` with a `CardDef` plus one line in `src/ca
 ## Tech
 
 - React 19 + Vite 5 + TypeScript.
-- **2D:** `react-chessboard@5.12.4` — base pieces come from `defaultPieces`; the extras (archer, creeper, tower, soldier, cube) are custom SVGs drawn in the same style.
-- **3D:** Three.js — a board with procedural wood textures, solid pieces, lighting and shadows, OrbitControls, and raycast clicks. Loaded as a separate chunk only when 3D is enabled.
+- **2D:** `react-chessboard@5.12.4` — base pieces come from `defaultPieces`, recolored by the theme; the extras (archer, creeper, tower, soldier, cube, car) are custom flat SVGs.
+- **3D:** Three.js — flat-colored board and solid pieces in theme colors, neutral lighting and shadows, OrbitControls, raycast clicks. Loaded as a separate chunk only when 3D is enabled.
 - **Online:** `ws` + `express` on Node, room codes, state relay.
-- Each of the 20 cards has its own SVG texture with a palette and pattern (`src/ui/cardArt.tsx`); the cards themselves are 3D objects (tilt, shine, thickness).
+- Each of the 26 cards has a monochrome emblem (`src/ui/cardArt.tsx`) drawn in the current text color, so the art follows the theme.
 
 ## Checks
 
@@ -92,10 +112,11 @@ node scripts/check3d.mjs            # the 3D board actually renders
 node scripts/click3d.mjs            # a 3D board click selects a piece
 node scripts/online-test.mjs        # two sessions: room, join, move sync, turn lock
 node scripts/server-guard-test.mjs  # server rejects out-of-turn moves
+node scripts/screens.mjs <dir>      # screenshots: light, dark, 3D, tic-tac-toe, mobile
 ```
 
-The game auto-saves to localStorage. 37 tests.
+The game auto-saves to localStorage. 61 tests.
 
-## Rules
+## Note on names
 
-See [RULES.md](RULES.md) for the full rule set and rulings (currently in Russian).
+Characters, cars and games referenced by the cards belong to their owners. This is a non-commercial fan prototype for playing with friends; a public release would need original replacements.

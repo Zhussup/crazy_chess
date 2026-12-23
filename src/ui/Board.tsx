@@ -1,17 +1,12 @@
 import React, { useMemo } from 'react'
-import { Chessboard, defaultPieces } from 'react-chessboard'
+import { Chessboard } from 'react-chessboard'
 import type { PositionDataType } from 'react-chessboard'
 import { findKing, isKingInCheck } from '../engine/board'
-import type { GameState, PieceType, Pos } from '../engine/types'
-import { extraPieces } from './pieces'
+import type { GameState, Pos } from '../engine/types'
+import { makePieceSet, pieceKey } from './pieces'
+import { alpha, contrastOn, type Theme } from './theme'
 
 const FILES = 'abcdefgh'
-const PIECE_CODE: Record<PieceType, string> = {
-  p: 'P', n: 'N', b: 'B', r: 'R', q: 'Q', k: 'K',
-  archer: 'AR', creeper: 'CR', tower: 'TW', soldier: 'SO', cube: 'CU',
-}
-
-const pieces = { ...defaultPieces, ...extraPieces }
 
 export function posToSquare(p: Pos): string {
   return `${FILES[p.c]}${8 - p.r}`
@@ -26,12 +21,34 @@ export function boardToPosition(game: GameState): PositionDataType {
   for (let r = 0; r < 8; r++)
     for (let c = 0; c < 8; c++) {
       const p = game.board[r][c]
-      if (p) position[posToSquare({ r, c })] = { pieceType: `${p.color}${PIECE_CODE[p.type]}` }
+      if (p) position[posToSquare({ r, c })] = { pieceType: pieceKey(p) }
     }
   return position
 }
 
-interface Props {
+export interface BoardBadge {
+  pos: Pos
+  text: string
+}
+
+/** Счётчики на фигурах: фитиль крипера, срок башни, «стоп» гаишника. */
+export function boardBadges(game: GameState): BoardBadge[] {
+  const frozen = new Map<string, number>()
+  for (const e of game.effects) if (e.kind === 'frozen') frozen.set(e.pieceId, e.turnsLeft)
+  const list: BoardBadge[] = []
+  for (let r = 0; r < 8; r++)
+    for (let c = 0; c < 8; c++) {
+      const p = game.board[r][c]
+      if (!p) continue
+      if (p.type === 'creeper') list.push({ pos: { r, c }, text: String(p.fuse ?? 0) })
+      else if (p.type === 'tower') list.push({ pos: { r, c }, text: String(p.towerTurns ?? 0) })
+      const f = frozen.get(p.id)
+      if (f) list.push({ pos: { r, c }, text: `стоп ${f}` })
+    }
+  return list
+}
+
+export interface BoardProps {
   game: GameState
   orientation: 'w' | 'b'
   selected: Pos | null
@@ -39,52 +56,25 @@ interface Props {
   targetSquares: Pos[]
   lastMove: { from: Pos; to: Pos } | null
   onSquare: (p: Pos) => void
-}export function Board({
-  game, orientation, selected, moveSquares, targetSquares, lastMove, onSquare,
-}: Props) {
+  theme: Theme
+}
+
+export function Board({
+  game, orientation, selected, moveSquares, targetSquares, lastMove, onSquare, theme,
+}: BoardProps) {
   const position = useMemo(() => boardToPosition(game), [game.board])
+  const pieces = useMemo(() => makePieceSet(theme), [theme])
 
   const squareStyles = useMemo(() => {
     const bg: Record<string, string[]> = {}
     const sh: Record<string, string[]> = {}
-    const push = (rec: Record<string, string[]>, sq: string, value: string) => {
-      rec[sq] = [...(rec[sq] ?? []), value]
+    const add = (rec: Record<string, string[]>, p: Pos, v: string) => {
+      const sq = posToSquare(p)
+      rec[sq] = [...(rec[sq] ?? []), v]
     }
-    const addBg = (sq: string, v: string) => push(bg, sq, v)
-    const addShadow = (sq: string, v: string) => push(sh, sq, v)
+    const tint = (a: number) => `linear-gradient(${alpha(theme.accent, a)}, ${alpha(theme.accent, a)})`
 
-    if (lastMove) {
-      for (const p of [lastMove.from, lastMove.to]) {
-        addBg(posToSquare(p), 'linear-gradient(rgba(255,205,110,.16), rgba(255,205,110,.16))')
-      }
-    }
-    for (const p of moveSquares) {
-      const occupied = !!game.board[p.r][p.c]
-      if (occupied) {
-        addShadow(posToSquare(p), 'inset 0 0 0 4px rgba(52,190,110,.9)')
-        addBg(posToSquare(p), 'radial-gradient(circle at 50% 50%, rgba(52,190,110,.18), transparent 70%)')
-      } else {
-        addBg(
-          posToSquare(p),
-          'radial-gradient(circle at 50% 50%, rgba(30,120,66,.72) 0 17%, rgba(30,120,66,.32) 18% 24%, transparent 25%)',
-        )
-      }
-    }
-    for (const p of targetSquares) {
-      addBg(posToSquare(p), 'linear-gradient(rgba(100,210,255,.28), rgba(100,210,255,.28))')
-      addShadow(posToSquare(p), 'inset 0 0 0 2px rgba(120,220,255,.85)')
-    }
-    if (selected) {
-      addShadow(posToSquare(selected), 'inset 0 0 0 3px rgba(255,205,100,.95)')
-      addBg(posToSquare(selected), 'radial-gradient(circle at 50% 50%, rgba(255,205,100,.22), transparent 72%)')
-    }
-    const color = game.sides[game.turn]
-    const king = findKing(game.board, color)
-    if (king && isKingInCheck(game.board, color)) {
-      addBg(posToSquare(king), 'radial-gradient(circle at 50% 50%, rgba(255,60,60,.55), rgba(255,60,60,.15) 60%, transparent 75%)')
-      addShadow(posToSquare(king), 'inset 0 0 0 3px rgba(255,70,70,.9)')
-    }
-    // Зона башни
+    // Зона башни — штриховка
     for (let r = 0; r < 8; r++)
       for (let c = 0; c < 8; c++) {
         const p = game.board[r][c]
@@ -93,47 +83,44 @@ interface Props {
           for (let dc = -1; dc <= 1; dc++) {
             const rr = r + dr, cc = c + dc
             if (rr < 0 || rr > 7 || cc < 0 || cc > 7) continue
-            if (game.board[rr][cc]?.type === 'tower') continue
-            addBg(posToSquare({ r: rr, c: cc }), 'linear-gradient(rgba(120,255,190,.09), rgba(120,255,190,.09))')
+            add(bg, { r: rr, c: cc },
+              `repeating-linear-gradient(45deg, ${alpha(theme.accent, 0.14)} 0 2px, transparent 2px 9px)`)
           }
       }
+    if (lastMove) {
+      add(bg, lastMove.from, tint(0.12))
+      add(bg, lastMove.to, tint(0.18))
+    }
+    for (const p of moveSquares) {
+      if (game.board[p.r][p.c]) {
+        add(sh, p, `inset 0 0 0 4px ${alpha(theme.accent, 0.85)}`)
+      } else {
+        add(bg, p, `radial-gradient(circle at 50% 50%, ${alpha(theme.accent, 0.7)} 0 13%, transparent 14%)`)
+      }
+    }
+    for (const p of targetSquares) {
+      add(bg, p, tint(0.22))
+      add(sh, p, `inset 0 0 0 2px ${alpha(theme.accent, 0.9)}`)
+    }
+    if (selected) add(sh, selected, `inset 0 0 0 4px ${theme.accent}`)
+    const color = game.sides[game.turn]
+    const king = findKing(game.board, color)
+    if (king && isKingInCheck(game.board, color)) {
+      add(bg, king, `repeating-linear-gradient(-45deg, ${alpha(theme.accent, 0.45)} 0 3px, transparent 3px 7px)`)
+      add(sh, king, `inset 0 0 0 4px ${theme.accent}`)
+    }
 
     const styles: Record<string, React.CSSProperties> = {}
-    const keys = new Set([...Object.keys(bg), ...Object.keys(sh)])
-    for (const sq of keys) {
+    for (const sq of new Set([...Object.keys(bg), ...Object.keys(sh)])) {
       styles[sq] = {
         ...(bg[sq] ? { backgroundImage: bg[sq].join(', ') } : {}),
         ...(sh[sq] ? { boxShadow: sh[sq].join(', ') } : {}),
       }
     }
     return styles
-  }, [game, selected, moveSquares, targetSquares, lastMove])
+  }, [game, selected, moveSquares, targetSquares, lastMove, theme])
 
-  const badges: {
-    key: string
-    left: number
-    top: number
-    kind: 'fuse' | 'tower'
-    value: number
-  }[] = []
-  for (let r = 0; r < 8; r++)
-    for (let c = 0; c < 8; c++) {
-      const p = game.board[r][c]
-      if (!p) continue
-      const displayCol = orientation === 'w' ? c : 7 - c
-      const displayRow = orientation === 'w' ? r : 7 - r
-      if (p.type === 'creeper') {
-        badges.push({
-          key: `c${r}-${c}`, left: displayCol * 12.5, top: displayRow * 12.5,
-          kind: 'fuse', value: p.fuse ?? 0,
-        })
-      } else if (p.type === 'tower') {
-        badges.push({
-          key: `t${r}-${c}`, left: displayCol * 12.5, top: displayRow * 12.5,
-          kind: 'tower', value: p.towerTurns ?? 0,
-        })
-      }
-    }
+  const badges = boardBadges(game)
 
   return (
     <div className="board-root">
@@ -151,32 +138,33 @@ interface Props {
             allowDragging: false,
             allowDrawingArrows: false,
             showNotation: true,
-            animationDurationInMs: 140,
-            boardStyle: { width: '100%', borderRadius: '14px', overflow: 'hidden' },
-            darkSquareStyle: { backgroundColor: '#a3744a' },
-            lightSquareStyle: { backgroundColor: '#e9d6b2' },
+            animationDurationInMs: 120,
+            boardStyle: { width: '100%', borderRadius: 0, overflow: 'hidden' },
+            darkSquareStyle: { backgroundColor: theme.boardDark },
+            lightSquareStyle: { backgroundColor: theme.boardLight },
             darkSquareNotationStyle: {
-              color: 'rgba(255,240,214,.55)', fontSize: '11px', fontWeight: 600,
+              color: alpha(contrastOn(theme.boardDark), 0.6), fontSize: '10px', fontWeight: 600,
             },
             lightSquareNotationStyle: {
-              color: 'rgba(72,44,20,.55)', fontSize: '11px', fontWeight: 600,
+              color: alpha(contrastOn(theme.boardLight), 0.6), fontSize: '10px', fontWeight: 600,
             },
-            squareStyle: { transition: 'box-shadow .12s ease' },
           }}
         />
         {badges.length > 0 && (
           <div className="badge-layer" aria-hidden="true">
-            {badges.map((b) => (
-              <div
-                key={b.key}
-                className="badge-cell"
-                style={{ left: `${b.left}%`, top: `${b.top}%` }}
-              >
-                <span className={`piece-badge ${b.kind === 'fuse' ? 'fuse' : 'tower'}`}>
-                  {b.value}
-                </span>
-              </div>
-            ))}
+            {badges.map((b, i) => {
+              const col = orientation === 'w' ? b.pos.c : 7 - b.pos.c
+              const row = orientation === 'w' ? b.pos.r : 7 - b.pos.r
+              return (
+                <div
+                  key={`${b.pos.r}-${b.pos.c}-${i}`}
+                  className="badge-cell"
+                  style={{ left: `${col * 12.5}%`, top: `${row * 12.5}%` }}
+                >
+                  <span className="piece-badge">{b.text}</span>
+                </div>
+              )
+            })}
           </div>
         )}
       </div>

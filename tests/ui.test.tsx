@@ -101,4 +101,31 @@ describe('UI', () => {
     expect(screen.getAllByText(/Ход: Игрок 1/).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/полуход 1/).length).toBeGreaterThan(0)
   })
+
+  it('крестики-нолики: окно поверх доски, знаки ставятся по очереди', async () => {
+    const game = createGame()
+    game.hands.P1.push({ uid: 'ttt1', cardId: 'tictactoe' })
+    renderGame(game)
+    fireEvent.click(screen.getByText('Крестики-нолики'))
+    const dialog = await screen.findByRole('dialog', { name: 'Крестики-нолики' })
+    expect(dialog).toBeTruthy()
+    fireEvent.click(screen.getByLabelText('Клетка 5'))
+    expect(screen.getByLabelText('Клетка 5').querySelector('[aria-label="крестик"]')).toBeTruthy()
+    fireEvent.click(screen.getByLabelText('Клетка 1'))
+    expect(screen.getByLabelText('Клетка 1').querySelector('[aria-label="нолик"]')).toBeTruthy()
+    // Пока идёт мини-игра, клики по доске ничего не делают
+    clickSquare('e2')
+    clickSquare('e4')
+    expect(hasPiece('e2')).toBe(true)
+  })
+
+  it('панель цветов меняет CSS-переменные темы', () => {
+    renderGame(createGame())
+    fireEvent.click(screen.getByRole('button', { name: 'Цвета' }))
+    fireEvent.click(screen.getByRole('button', { name: /Чёрная/ }))
+    expect(document.documentElement.style.getPropertyValue('--bg')).toBe('#000000')
+    expect(document.documentElement.style.getPropertyValue('--fg')).toBe('#ffffff')
+    fireEvent.click(screen.getByRole('button', { name: /Белая/ }))
+    expect(document.documentElement.style.getPropertyValue('--bg')).toBe('#ffffff')
+  })
 })

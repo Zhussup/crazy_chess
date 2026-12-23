@@ -69,6 +69,7 @@ export type UiAction =
   | { type: 'CANCEL' }
   | { type: 'CLEAR_TOAST' }
   | { type: 'SET_TOAST'; message: string }
+  | { type: 'TTT_MARK'; cell: number }
   | { type: 'SERVER_STATE'; game: GameState; lastMove: { from: Pos; to: Pos } | null }
   | { type: 'NEW_GAME'; game: GameState }
 
@@ -153,7 +154,16 @@ export function uiReducer(state: UiState, action: UiAction): UiState {
         move: { ...move, promo: action.promo },
         blockUid: state.blockUid ?? undefined,
       })
-      return withResult(state, res.game, res.error, { from: sel.from, to: sel.to })
+      const next = withResult(state, res.game, res.error, { from: sel.from, to: sel.to })
+      // Показать, что выпало на кубике превращения
+      const outcome = res.game?.log.slice(game.log.length).find((e) => e.text.startsWith('Превращение'))
+      return outcome ? { ...next, toast: outcome.text } : next
+    }
+    case 'TTT_MARK': {
+      const res = run(game, { type: 'ttt', cell: action.cell })
+      const next = withResult(state, res.game, res.error)
+      const result = res.game?.log.slice(game.log.length).find((e) => e.text.startsWith('Крестики-нолики'))
+      return result ? { ...next, toast: result.text } : next
     }
     case 'APPLY_CARD': {
       const res = run(game, { type: 'card', uid: action.uid, picks: action.picks })
