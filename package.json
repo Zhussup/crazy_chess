@@ -12,7 +12,8 @@
     "dev:all": "concurrently -k -n web,ws \"vite\" \"node server/index.mjs\"",
     "start": "npm run build && node server/index.mjs",
     "check:3d": "node scripts/check3d.mjs",
-    "check:online": "node scripts/online-test.mjs"
+    "check:online": "node scripts/online-test.mjs",
+    "check:server": "node scripts/server-guard-test.mjs"
   },
   "dependencies": {
     "express": "^4.22.3",

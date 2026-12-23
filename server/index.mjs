@@ -141,7 +141,16 @@ wss.on('connection', (ws) => {
     if (!info || !room) return
 
     if (msg.t === 'state') {
-      room.state = msg.state ?? room.state
+      // Ходить может только тот, чей сейчас ход по сохранённому состоянию
+      if (room.state?.turn && room.state.turn !== info.player) {
+        send(ws, { t: 'error', message: 'Сейчас ход соперника' })
+        if (room.state) {
+          send(ws, { t: 'state', state: room.state, lastMove: room.lastMove })
+        }
+        return
+      }
+      if (!msg.state || typeof msg.state !== 'object') return
+      room.state = msg.state
       room.lastMove = msg.lastMove ?? null
       room.updatedAt = Date.now()
       broadcast(room, { t: 'state', state: room.state, lastMove: room.lastMove }, ws)

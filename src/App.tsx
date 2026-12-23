@@ -216,11 +216,37 @@ export function App() {
     netRef.current?.pushState(game, state.lastMove)
   }, [game, state.lastMove, netInfo.status])
 
-  const onSquare = useCallback(
-    (pos: Pos) => dispatch({ type: 'BOARD_CLICK', pos }),
+  const online = netInfo.status === 'host' || netInfo.status === 'guest'
+  const myTurn = !online || game.turn === netInfo.myPlayer
+  const notifyNotYourTurn = useCallback(
+    () => dispatch({ type: 'SET_TOAST', message: 'Сейчас ход соперника — дождись его' }),
     [dispatch],
   )
-  const newGame = () => dispatch({ type: 'NEW_GAME', game: createGame() })
+  const onSquare = useCallback(
+    (pos: Pos) => {
+      if (!myTurn) {
+        notifyNotYourTurn()
+        return
+      }
+      dispatch({ type: 'BOARD_CLICK', pos })
+    },
+    [dispatch, myTurn, notifyNotYourTurn],
+  )
+  const selectCard = (uid: string) => {
+    if (!myTurn) {
+      notifyNotYourTurn()
+      return
+    }
+    dispatch({ type: 'SELECT_CARD', uid })
+  }
+  const newGame = () => {
+    const fresh = createGame()
+    dispatch({ type: 'NEW_GAME', game: fresh })
+    if (online) {
+      lastReceivedRef.current = fresh
+      netRef.current?.reset(fresh)
+    }
+  }
   const triple = sel?.kind === 'triple' ? sel : null
   const turnColor = game.sides[game.turn]
 
@@ -303,7 +329,9 @@ export function App() {
 
           <div className="hint-bar">
             <span className="hint-icon">✦</span>
-            <span className="hint-text">{hint}</span>
+            <span className="hint-text">
+              {online && !myTurn ? 'Ход соперника — подожди.' : hint}
+            </span>
             <div className="hint-actions">
               {triple && triple.picks.length >= 2 && (
                 <button type="button" className="btn-gold" onClick={() => dispatch({ type: 'TRIPLE_FINISH' })}>
@@ -338,10 +366,10 @@ export function App() {
             key={pid}
             player={pid}
             game={game}
-            active={game.turn === pid}
+            active={game.turn === pid && myTurn}
             blockUid={state.blockUid}
             activeCardUid={sel?.kind === 'card' || sel?.kind === 'triple' ? sel.uid : null}
-            onSelect={(uid) => dispatch({ type: 'SELECT_CARD', uid })}
+            onSelect={selectCard}
           />
         ))}
       </div>
